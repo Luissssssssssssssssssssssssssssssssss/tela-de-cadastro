@@ -1,11 +1,10 @@
 import tkinter as tk
-from tkinter import messagebox
+from tkinter import messagebox, ttk
 import json
 import os
 
 ARQUIVO_CLIENTES = "clientes.json"
 
-# Tema global
 modo_escuro = False
 cores = {
     "bg": "#f0f0f0",
@@ -13,60 +12,6 @@ cores = {
     "btn_bg": "#dcdcdc",
     "btn_fg": "#000000"
 }
-
-def gerar_novo_id(clientes):
-    if not clientes:
-        return 1
-    else:
-        return max(c["id"] for c in clientes) + 1
-
-def salvar_cliente(nome, cpf, email, telefone, nascimento, endereco, janela):
-    if not nome.strip():
-        messagebox.showerror("Erro", "O campo Nome não pode estar vazio!")
-        return
-    elif not cpf.strip():
-        messagebox.showerror("Erro", "O campo CPF não pode estar vazio!")
-        return
-    elif not email.strip():
-        messagebox.showerror("Erro", "O campo E-mail não pode estar vazio!")
-        return
-    elif not telefone.strip():
-        messagebox.showerror("Erro", "O campo Telefone não pode estar vazio!")
-        return
-    elif not nascimento.strip():
-        messagebox.showerror("Erro", "O campo Nascimento não pode estar vazio!")
-        return
-    elif not endereco.strip():
-        messagebox.showerror("Erro", "O campo Endereço não pode estar vazio!")
-        return
-
-    if os.path.exists(ARQUIVO_CLIENTES):
-        with open(ARQUIVO_CLIENTES, "r", encoding="utf-8") as f:
-            try:
-                clientes = json.load(f)
-            except json.JSONDecodeError:
-                clientes = []
-    else:
-        clientes = []
-
-    novo_id = gerar_novo_id(clientes)
-
-    cliente = {
-        "id": novo_id,
-        "nome": nome.strip(),
-        "cpf": cpf.strip(),
-        "email": email.strip(),
-        "telefone": telefone.strip(),
-        "nascimento": nascimento.strip(),
-        "endereco": endereco.strip()
-    }
-
-    clientes.append(cliente)
-    with open(ARQUIVO_CLIENTES, "w", encoding="utf-8") as f:
-        json.dump(clientes, f, ensure_ascii=False, indent=4)
-
-    messagebox.showinfo("Sucesso", f"Cliente ID {novo_id} cadastrado com sucesso!")
-    janela.destroy()
 
 def aplicar_tema(janela, widgets):
     janela.configure(bg=cores["bg"])
@@ -79,7 +24,6 @@ def aplicar_tema(janela, widgets):
 def alternar_tema(janela, widgets):
     global modo_escuro
     modo_escuro = not modo_escuro
-
     if modo_escuro:
         cores["bg"] = "#1e1e1e"
         cores["fg"] = "#ffffff"
@@ -90,82 +34,191 @@ def alternar_tema(janela, widgets):
         cores["fg"] = "#000000"
         cores["btn_bg"] = "#dcdcdc"
         cores["btn_fg"] = "#000000"
-
     aplicar_tema(janela, widgets)
 
+def gerar_novo_id(clientes):
+    return max((c["id"] for c in clientes), default=0) + 1
+
+def salvar_cliente(nome, cpf, email, telefone, nascimento, endereco, janela):
+    if not all([nome.strip(), cpf.strip(), email.strip(), telefone.strip(), nascimento.strip(), endereco.strip()]):
+        messagebox.showerror("Erro", "Todos os campos devem ser preenchidos!")
+        return
+    clientes = []
+    if os.path.exists(ARQUIVO_CLIENTES):
+        try:
+            with open(ARQUIVO_CLIENTES, "r", encoding="utf-8") as f:
+                clientes = json.load(f)
+        except json.JSONDecodeError:
+            clientes = []
+
+    novo_id = gerar_novo_id(clientes)
+    cliente = {
+        "id": novo_id,
+        "nome": nome.strip(),
+        "cpf": cpf.strip(),
+        "email": email.strip(),
+        "telefone": telefone.strip(),
+        "nascimento": nascimento.strip(),
+        "endereco": endereco.strip()
+    }
+    clientes.append(cliente)
+    with open(ARQUIVO_CLIENTES, "w", encoding="utf-8") as f:
+        json.dump(clientes, f, indent=4, ensure_ascii=False)
+    messagebox.showinfo("Sucesso", "Cliente salvo com sucesso!")
+    janela.destroy()
+    abrir_dashboard()
+
 def abrir_cadastro(master=None):
-    cadastro = tk.Toplevel(master)
-    cadastro.title("Cadastro de Cliente")
-    cadastro.geometry("400x380")
-    cadastro.resizable(False, False)
+    janela = tk.Toplevel(master)
+    janela.title("Cadastro de Cliente")
+    janela.geometry("400x380")
+    janela.resizable(False, False)
 
-    label_nome = tk.Label(cadastro, text="Nome:")
-    entry_nome = tk.Entry(cadastro, width=30)
+    labels = ["Nome", "CPF", "E-mail", "Telefone", "Nascimento (dd/mm/aaaa)", "Endereço"]
+    entries = []
 
-    label_cpf = tk.Label(cadastro, text="CPF:")
-    entry_cpf = tk.Entry(cadastro, width=30)
+    for i, texto in enumerate(labels):
+        label = tk.Label(janela, text=texto + ":")
+        label.place(x=20, y=20 + i * 40)
+        entry = tk.Entry(janela, width=30)
+        entry.place(x=180, y=20 + i * 40)
+        entries.append(entry)
 
-    label_email = tk.Label(cadastro, text="E-mail:")
-    entry_email = tk.Entry(cadastro, width=30)
+    btn_salvar = tk.Button(janela, text="Salvar", command=lambda: salvar_cliente(
+        entries[0].get(), entries[1].get(), entries[2].get(),
+        entries[3].get(), entries[4].get(), entries[5].get(), janela
+    ))
+    btn_salvar.place(x=140, y=280)
 
-    label_telefone = tk.Label(cadastro, text="Telefone:")
-    entry_telefone = tk.Entry(cadastro, width=30)
+    btn_tema = tk.Button(janela, text="Alternar Tema", command=lambda: alternar_tema(janela, widgets))
+    btn_tema.place(x=130, y=320)
 
-    label_nascimento = tk.Label(cadastro, text="Nascimento (dd/mm/aaaa):")
-    entry_nascimento = tk.Entry(cadastro, width=30)
+    widgets = entries + [btn_salvar, btn_tema]
+    aplicar_tema(janela, widgets)
 
-    label_endereco = tk.Label(cadastro, text="Endereço:")
-    entry_endereco = tk.Entry(cadastro, width=30)
+def editar_cliente_por_id(cliente_id, master=None):
+    with open(ARQUIVO_CLIENTES, "r", encoding="utf-8") as f:
+        clientes = json.load(f)
 
-    botao_salvar = tk.Button(
-        cadastro,
-        text="Salvar",
-        command=lambda: salvar_cliente(
-            entry_nome.get(),
-            entry_cpf.get(),
-            entry_email.get(),
-            entry_telefone.get(),
-            entry_nascimento.get(),
-            entry_endereco.get(),
-            cadastro
-        )
-    )
+    cliente = next((c for c in clientes if c["id"] == cliente_id), None)
+    if not cliente:
+        messagebox.showerror("Erro", "Cliente não encontrado.")
+        return
 
-    botao_tema = tk.Button(
-        cadastro,
-        text="Alternar Tema",
-        command=lambda: alternar_tema(cadastro, widgets)
-    )
+    janela = tk.Toplevel(master)
+    janela.title("Editar Cliente")
+    janela.geometry("400x380")
+    janela.resizable(False, False)
 
-    # Posicionamento
-    label_nome.place(x=20, y=20)
-    entry_nome.place(x=180, y=20)
+    campos = {}
+    labels = ["Nome", "CPF", "E-mail", "Telefone", "Nascimento", "Endereço"]
+    keys = ["nome", "cpf", "email", "telefone", "nascimento", "endereco"]
 
-    label_cpf.place(x=20, y=60)
-    entry_cpf.place(x=180, y=60)
+    for i, (label_text, key) in enumerate(zip(labels, keys)):
+        tk.Label(janela, text=label_text + ":").place(x=20, y=20 + i * 40)
+        entry = tk.Entry(janela, width=30)
+        entry.insert(0, cliente[key])
+        entry.place(x=180, y=20 + i * 40)
+        campos[key] = entry
 
-    label_email.place(x=20, y=100)
-    entry_email.place(x=180, y=100)
+    def salvar_edicao():
+        for campo, entry in campos.items():
+            cliente[campo] = entry.get().strip()
+        for i, c in enumerate(clientes):
+            if c["id"] == cliente_id:
+                clientes[i] = cliente
+                break
+        with open(ARQUIVO_CLIENTES, "w", encoding="utf-8") as f:
+            json.dump(clientes, f, indent=4, ensure_ascii=False)
+        messagebox.showinfo("Sucesso", "Cliente editado com sucesso!")
+        janela.destroy()
+        abrir_dashboard()
 
-    label_telefone.place(x=20, y=140)
-    entry_telefone.place(x=180, y=140)
+    btn_salvar = tk.Button(janela, text="Salvar Alterações", command=salvar_edicao)
+    btn_salvar.place(x=130, y=280)
 
-    label_nascimento.place(x=20, y=180)
-    entry_nascimento.place(x=180, y=180)
+    btn_tema = tk.Button(janela, text="Alternar Tema", command=lambda: alternar_tema(janela, list(campos.values()) + [btn_salvar, btn_tema]))
+    btn_tema.place(x=130, y=320)
 
-    label_endereco.place(x=20, y=220)
-    entry_endereco.place(x=180, y=220)
+    aplicar_tema(janela, list(campos.values()) + [btn_salvar, btn_tema])
 
-    botao_salvar.place(x=160, y=270)
-    botao_tema.place(x=145, y=310)
+def excluir_cliente(cliente_id, janela_dashboard, tree):
+    resposta = messagebox.askyesno("Confirmação", f"Deseja realmente excluir o cliente ID {cliente_id}?")
+    if not resposta:
+        return
 
-    widgets = [
-        label_nome, entry_nome, label_cpf, entry_cpf,
-        label_email, entry_email, label_telefone, entry_telefone,
-        label_nascimento, entry_nascimento, label_endereco, entry_endereco,
-        botao_salvar, botao_tema
-    ]
+    with open(ARQUIVO_CLIENTES, "r", encoding="utf-8") as f:
+        clientes = json.load(f)
 
-    aplicar_tema(cadastro, widgets)
-    return cadastro
+    clientes = [c for c in clientes if c["id"] != cliente_id]
 
+    with open(ARQUIVO_CLIENTES, "w", encoding="utf-8") as f:
+        json.dump(clientes, f, indent=4, ensure_ascii=False)
+
+    messagebox.showinfo("Sucesso", f"Cliente ID {cliente_id} excluído.")
+    abrir_dashboard()
+    janela_dashboard.destroy()
+
+def abrir_dashboard():
+    janela = tk.Tk()
+    janela.title("Dashboard de Clientes")
+    janela.geometry("750x400")
+    janela.resizable(False, False)
+
+    tree = ttk.Treeview(janela, columns=("ID", "Nome", "CPF", "Email", "Telefone"), show="headings")
+    tree.heading("ID", text="ID")
+    tree.heading("Nome", text="Nome")
+    tree.heading("CPF", text="CPF")
+    tree.heading("Email", text="Email")
+    tree.heading("Telefone", text="Telefone")
+    tree.column("ID", width=40)
+    tree.column("Nome", width=160)
+    tree.column("CPF", width=100)
+    tree.column("Email", width=160)
+    tree.column("Telefone", width=100)
+    tree.place(x=20, y=20, width=700, height=250)
+
+    def carregar_clientes():
+        tree.delete(*tree.get_children())
+        if os.path.exists(ARQUIVO_CLIENTES):
+            try:
+                with open(ARQUIVO_CLIENTES, "r", encoding="utf-8") as f:
+                    clientes = json.load(f)
+                    for c in clientes:
+                        tree.insert("", "end", values=(c["id"], c["nome"], c["cpf"], c["email"], c["telefone"]))
+            except json.JSONDecodeError:
+                pass
+
+    def editar_selecionado():
+        selecionado = tree.selection()
+        if not selecionado:
+            messagebox.showwarning("Atenção", "Selecione um cliente para editar.")
+            return
+        cliente_id = tree.item(selecionado)["values"][0]
+        editar_cliente_por_id(cliente_id, janela)
+
+    def excluir_selecionado():
+        selecionado = tree.selection()
+        if not selecionado:
+            messagebox.showwarning("Atenção", "Selecione um cliente para excluir.")
+            return
+        cliente_id = tree.item(selecionado)["values"][0]
+        excluir_cliente(cliente_id, janela, tree)
+
+    btn_novo = tk.Button(janela, text="Novo Cliente", width=15, command=lambda: abrir_cadastro(janela))
+    btn_editar = tk.Button(janela, text="Editar", width=15, command=editar_selecionado)
+    btn_excluir = tk.Button(janela, text="Excluir", width=15, command=excluir_selecionado)
+    btn_tema = tk.Button(janela, text="Alternar Tema", width=15, command=lambda: alternar_tema(janela, [btn_novo, btn_editar, btn_excluir, btn_tema]))
+
+    btn_novo.place(x=80, y=300)
+    btn_editar.place(x=280, y=300)
+    btn_excluir.place(x=480, y=300)
+    btn_tema.place(x=280, y=340)
+
+    widgets = [btn_novo, btn_editar, btn_excluir, btn_tema]
+    aplicar_tema(janela, widgets)
+    carregar_clientes()
+    janela.mainloop()
+
+# Iniciar
+abrir_dashboard()
