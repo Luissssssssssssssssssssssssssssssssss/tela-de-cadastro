@@ -1,22 +1,12 @@
 import tkinter as tk
-from tkinter import messagebox
-from dashboard import abrir_dashboard
+from tkinter import ttk, messagebox
+import json
+import os
+from cadastro import abrir_cadastro
 
-# ----- Dados em Memória RAM -----
-usuarios = {
-    "admin": "1234",
-    "user": "senha",
-    "LLucio": "321",
-}
+ARQUIVO_CLIENTES = "clientes.json"
 
-# Variáveis globais para widgets e tema
-janela_login = None
-entry_usuario = None
-entry_senha = None
 modo_escuro = False
-widgets = []
-
-# Cores padrão (modo claro)
 cores = {
     "bg": "#f0f0f0",
     "fg": "#000000",
@@ -24,68 +14,125 @@ cores = {
     "btn_fg": "#000000"
 }
 
-def aplicar_tema():
-    janela_login.configure(bg=cores["bg"])
-    for widget in widgets:
-        if isinstance(widget, tk.Button):
-            widget.configure(bg=cores["btn_bg"], fg=cores["btn_fg"],
-                             activebackground=cores["bg"], activeforeground=cores["btn_fg"])
-        else:
-            widget.configure(bg=cores["bg"], fg=cores["fg"])
-
-def alternar_tema():
-    global modo_escuro
+def alternar_tema_dashboard(janela, widgets):
+    global modo_escuro, cores
     modo_escuro = not modo_escuro
+    cores = {
+        "bg": "#1e1e1e" if modo_escuro else "#f0f0f0",
+        "fg": "#ffffff" if modo_escuro else "#000000",
+        "btn_bg": "#333333" if modo_escuro else "#dcdcdc",
+        "btn_fg": "#ffffff" if modo_escuro else "#000000"
+    }
+    aplicar_tema_dashboard(janela, widgets)
 
-    if modo_escuro:
-        cores["bg"] = "#1e1e1e"
-        cores["fg"] = "#ffffff"
-        cores["btn_bg"] = "#444444"
-        cores["btn_fg"] = "#ffffff"
+def aplicar_tema_dashboard(janela, widgets):
+    janela.configure(bg=cores["bg"])
+    for w in widgets:
+        if isinstance(w, tk.Button):
+            w.configure(bg=cores["btn_bg"], fg=cores["btn_fg"], activebackground=cores["bg"])
+        elif isinstance(w, tk.Label):
+            w.configure(bg=cores["bg"], fg=cores["fg"])
+
+def carregar_clientes(tree):
+    for item in tree.get_children():
+        tree.delete(item)
+
+    if os.path.exists(ARQUIVO_CLIENTES):
+        with open(ARQUIVO_CLIENTES, "r", encoding="utf-8") as f:
+            try:
+                clientes = json.load(f)
+            except json.JSONDecodeError:
+                clientes = []
     else:
-        cores["bg"] = "#f0f0f0"
-        cores["fg"] = "#000000"
-        cores["btn_bg"] = "#dcdcdc"
-        cores["btn_fg"] = "#000000"
+        clientes = []
 
-    aplicar_tema()
+    for cliente in clientes:
+        tree.insert("", "end", values=(
+            cliente.get("id"),
+            cliente.get("nome"),
+            cliente.get("cpf"),
+            cliente.get("email"),
+            cliente.get("telefone"),
+            cliente.get("endereco", ""),
+            cliente.get("nascimento", "")
+        ))
 
-def autenticar():
-    usuario = entry_usuario.get()
-    senha = entry_senha.get()
+def excluir_cliente(tree):
+    selecionado = tree.selection()
+    if not selecionado:
+        messagebox.showwarning("Aviso", "Selecione um cliente para excluir.")
+        return
 
-    if usuario in usuarios and usuarios[usuario] == senha:
-        janela_login.destroy()  # Fecha a tela de login
-        abrir_dashboard(usuario)
+    item = tree.item(selecionado)
+    cliente_id = item["values"][0]
+
+    if os.path.exists(ARQUIVO_CLIENTES):
+        with open(ARQUIVO_CLIENTES, "r", encoding="utf-8") as f:
+            try:
+                clientes = json.load(f)
+            except json.JSONDecodeError:
+                clientes = []
     else:
-        messagebox.showerror("Erro", "Usuário ou senha incorretos!")
+        clientes = []
 
-def tela_login():
-    global janela_login, entry_usuario, entry_senha, widgets
+    clientes = [c for c in clientes if c["id"] != cliente_id]
+    with open(ARQUIVO_CLIENTES, "w", encoding="utf-8") as f:
+        json.dump(clientes, f, ensure_ascii=False, indent=4)
 
-    janela_login = tk.Tk()
-    janela_login.title("Login")
-    janela_login.geometry("300x230")
-    janela_login.resizable(False, False)
+    carregar_clientes(tree)
+    messagebox.showinfo("Sucesso", "Cliente excluído com sucesso!")
 
-    # Widgets
-    label_usuario = tk.Label(janela_login, text="Usuário:")
-    entry_usuario = tk.Entry(janela_login)
-    label_senha = tk.Label(janela_login, text="Senha:")
-    entry_senha = tk.Entry(janela_login, show="*")
-    botao_entrar = tk.Button(janela_login, text="Entrar", command=autenticar)
-    botao_tema = tk.Button(janela_login, text="Alternar Tema", command=alternar_tema)
+def editar_cliente(tree):
+    messagebox.showinfo("Editar", "Função de edição será implementada depois.")
 
-    # Posicionamento
-    label_usuario.place(x=30, y=30)
-    entry_usuario.place(x=100, y=30)
-    label_senha.place(x=30, y=70)
-    entry_senha.place(x=100, y=70)
-    botao_entrar.place(x=120, y=110)
-    botao_tema.place(x=100, y=160)
+def adicionar_cliente(tree, master):
+    janela_cadastro = abrir_cadastro(master)
+    master.wait_window(janela_cadastro)
+    carregar_clientes(tree)
 
-    # Lista de widgets para aplicar tema
-    widgets = [label_usuario, entry_usuario, label_senha, entry_senha, botao_entrar, botao_tema]
+def abrir_dashboard(usuario):
+    janela = tk.Tk()
+    janela.title("Cadastro de Clientes")
+    janela.geometry("900x450")
+    janela.resizable(False, False)
 
-    aplicar_tema()
-    janela_login.mainloop()
+    label_usuario = tk.Label(janela, text=f"Bem-vindo, {usuario}!", font=("Arial", 14))
+    label_usuario.place(x=20, y=10)
+
+    # Botões na parte superior
+    btn_adicionar = tk.Button(janela, text="Adicionar", width=12, command=lambda: adicionar_cliente(tree, janela))
+    btn_adicionar.place(x=400, y=10)
+
+    btn_editar = tk.Button(janela, text="Editar", width=12, command=lambda: editar_cliente(tree))
+    btn_editar.place(x=510, y=10)
+
+    btn_excluir = tk.Button(janela, text="Excluir", width=12, command=lambda: excluir_cliente(tree))
+    btn_excluir.place(x=620, y=10)
+
+    btn_tema = tk.Button(janela, text="Alternar Tema", width=14, command=lambda: alternar_tema_dashboard(janela, widgets))
+    btn_tema.place(x=730, y=10)
+
+    colunas = ("id", "nome", "cpf", "email", "telefone", "endereco", "nascimento")
+    tree = ttk.Treeview(janela, columns=colunas, show="headings", height=15)
+
+    for coluna in colunas:
+        tree.heading(coluna, text=coluna.upper())
+
+    tree.column("id", width=40)
+    tree.column("nome", width=120)
+    tree.column("cpf", width=100)
+    tree.column("email", width=150)
+    tree.column("telefone", width=100)
+    tree.column("endereco", width=180)
+    tree.column("nascimento", width=100)
+
+    tree.place(x=20, y=60)
+
+    widgets = [label_usuario, btn_adicionar, btn_editar, btn_excluir, btn_tema]
+    aplicar_tema_dashboard(janela, widgets)
+
+    carregar_clientes(tree)
+    janela.mainloop()
+
+if __name__ == "__main__":
+    abrir_dashboard("Nunes")
